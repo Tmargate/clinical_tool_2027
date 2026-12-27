@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: ghcr.io/mon_id/python-uv:py3.13-1.0
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check tag matches pyproject.toml version
+        run: |
+          python -c '
+          import os, tomllib
+          with open("pyproject.toml", "rb") as f:
+              version = tomllib.load(f)["project"]["version"]
+          raw_tag = os.environ["GITHUB_REF_NAME"]
+          expected = raw_tag.removeprefix("v")
+          assert version == expected, f"Version pyproject.toml ({version}) != tag ({raw_tag})"
+          print(f"OK: {version} matches {raw_tag}")
+          '
+
+      - name: Build package
+        run: uv build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/*
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/* \
+            --repo "${{ github.repository }}" \
+            --title "${{ github.ref_name }}" \
+            --verify-tag \
+            --generate-notes
