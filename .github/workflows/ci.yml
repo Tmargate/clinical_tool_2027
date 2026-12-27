@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      0 : main
   pull_request:
   workflow_dispatch:
 
@@ -22,5 +23,5 @@ jobs:
     container: ghcr.io/tmargate/python-uv:py3.13-1.0
     steps:
       - uses: actions/checkout@v7
-      - run: uv run --frozen --only-group dev --no-install-project ruff check .
-      - run: uv run --frozen --only-group dev --no-install-project ruff format --check .
+      - run: uv run --frozen --only-group dev ruff check .
+      - run: uv run --frozen --only-group dev ruff format --check .
